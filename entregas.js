@@ -5,6 +5,7 @@ function enviar(data, mensagem) {
   pacotes.push({ data, mensagem })
 }
 
-enviar("25/12", "Vale pelos dois")
+enviar("25/12", "Feliz Natal!")
+enviar("29/12", "Parabéns, Caio!")
 
 console.table(pacotes)

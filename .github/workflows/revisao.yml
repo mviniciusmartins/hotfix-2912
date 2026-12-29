@@ -1,0 +1,71 @@
+name: Confirmar entrega
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  entrega:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.head.ref == 'fix/2912' &&
+      github.event.pull_request.state == 'open' &&
+      github.event.review.user.login == 'fiorionrails' &&
+      github.event.review.user.id == 110871387 &&
+      (github.event.review.state == 'approved' || github.event.review.state == 'changes_requested')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: entrega-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Registrar resultado na conversa do PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REVIEW: ${{ github.event.review.state }}
+        run: |
+          set -euo pipefail
+          REVIEW="${REVIEW,,}"
+          endpoint="repos/${GITHUB_REPOSITORY}/issues/${PR}/comments"
+          marca="<!-- entrega-2912-${REVIEW} -->"
+          anteriores=$(gh api --paginate "${endpoint}?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+          if [[ "$anteriores" == *"$marca"* ]]; then
+            echo "Entrega já registrada."
+            exit 0
+          fi
+          if [[ "$REVIEW" == "approved" ]]; then
+            texto=$(cat <<'MENSAGEM'
+          ## 🎂 Feliz aniversário, Caio!
+
+          **Segundo pacote entregue!** 🎁
+
+          `v19.0` · **19 anos em produção**
+
+          Essa é a última versão em que dá pra usar “já sou adulto” pra sair de casa e “sou só um adolescente” quando chega o boleto. Aproveita que na próxima atualização corrigem essa brecha. 😂
+
+          Queria te dar uma coisa que ninguém mais ia te dar hoje. Consegui. **Uma tarefa com prazo pra hoje.**
+
+          Brincadeiras à parte, meu amigo, que aos 19 você tenha coragem pra tirar do papel aquelas ideias malucas e gente boa por perto pra viver as melhores histórias com você. Quero estar em várias delas!
+
+          **Tamo junto!**  
+          Marcos
+          MENSAGEM
+          )
+          else
+            texto=$(cat <<'MENSAGEM'
+          ### Pedido de alteração recebido
+
+          **Caio** pediu pra manter a versão 18.0 por mais um ano.
+
+          **Cartório** recusou o pedido. A data de nascimento está numa branch protegida. 😂
+
+          Tente de novo em **Files changed → Review changes → Approve → Submit review**.
+          MENSAGEM
+          )
+          fi
+          gh api --method POST "$endpoint" -f body="$texto"$'\n\n'"$marca" --silent
